@@ -675,10 +675,17 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
     const rows = filtered('cat');
     const by = new Map<string, { v: number; n: number }>();
     let back = 0, backN = 0, backCat = '';
+    const backBy = new Map<string, number>();
+    const outCats = new Set(rows.filter((r) => r.a < 0).map((r) => r.cat));
     rows.forEach((r) => {
-      if (r.a > 0 && spendSet.has(r.b)) { back += r.a; backN++; backCat = r.cat; return; }
+      if (r.a > 0 && spendSet.has(r.b)) {
+        if (outCats.has(r.cat)) { backBy.set(r.cat, (backBy.get(r.cat) || 0) + r.a); return; }
+        back += r.a; backN++; backCat = r.cat; return;
+      }
       const o = by.get(r.cat) || { v: 0, n: 0 }; o.v += Math.abs(r.a); o.n++; by.set(r.cat, o);
     });
+    // Net each category by the paybacks that followed its bills.
+    backBy.forEach((b, c) => { const o = by.get(c); if (o) o.v = Math.max(0, o.v - b); });
     const list = [...by.entries()].sort((a, b) => b[1].v - a[1].v);
     const tot = list.reduce((a, [, o]) => a + o.v, 0) || 1;
     const maxV = list[0]?.[1].v || 1;
@@ -690,7 +697,8 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
     catList.replaceChildren(...shown.map(([c, o]) => h('li', null,
       h('button', { type: 'button', class: 'mv-cat', 'aria-pressed': String(S.cat === c), onclick: () => set({ cat: S.cat === c ? null : c }) },
         h('span', { class: 'mv-cat-top' },
-          h('span', { class: 'mv-cat-name' }, c, h('span', { class: 'mv-cat-n' }, ` ${o.n}`)),
+          h('span', { class: 'mv-cat-name' }, c, h('span', { class: 'mv-cat-n' }, ` ${o.n}`),
+            backBy.get(c) ? h('span', { class: 'mv-cat-back' }, isTh ? ` · จ่าย ${fmt(o.v + backBy.get(c)!)} เพื่อนคืน ${fmt(backBy.get(c)!)}` : ` · paid ${fmt(o.v + backBy.get(c)!)}, got back ${fmt(backBy.get(c)!)}`) : null),
           h('span', { class: 'mv-cat-v mv-num' }, fmt(o.v)),
           h('span', { class: 'mv-cat-p mv-num' }, `${Math.round((o.v / tot) * 100)}%`)),
         h('span', { class: 'mv-cat-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${Math.max(0.6, (o.v / maxV) * 100)}%` }))))));
