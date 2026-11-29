@@ -1,0 +1,35 @@
+---
+// Private money reports for family. Data is encrypted at rest (src/data/money/*.sealed.json);
+// the page stays unreadable until the right password is entered.
+import MoneyVault from '../../components/money/MoneyVault.astro';
+import dad from '../../data/money/dad.sealed.json';
+import full from '../../data/money/full.sealed.json';
+
+export const prerender = true;
+
+export function getStaticPaths() {
+  return [
+    { params: { slug: 'dad' }, props: { sealed: dad, lang: 'th' as const } },
+    { params: { slug: 'full' }, props: { sealed: full, lang: 'en' as const } },
+  ];
+}
+
+const { sealed, lang } = Astro.props;
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <meta name="referrer" content="no-referrer" />
+    <title>{lang === 'th' ? 'ล็อกไว้' : 'Locked'}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@500;600;700&family=Funnel+Sans:wght@400;500;600&family=Bai+Jamjuree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <style>html,body{margin:0;background:#fdfcf8}</style>
+  </head>
+  <body>
+    <MoneyVault sealed={sealed} lang={lang} />
+  </body>
+</html>

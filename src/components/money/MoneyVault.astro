@@ -1,0 +1,386 @@
+---
+// Password-locked money report. The data ships encrypted (see scripts/money-seal.mjs);
+// nothing readable is in the HTML until the visitor enters the password or opens a #k= link.
+interface Props {
+  sealed: { v: number; iter: number; salt: string; iv: string; ct: string };
+  lang: 'th' | 'en';
+}
+const { sealed, lang } = Astro.props;
+const t = lang === 'th'
+  ? { lock: 'หน้านี้ล็อกไว้', hint: 'ใส่รหัสที่บิ๊กส่งให้', open: 'เปิดดู', wrong: 'รหัสไม่ถูก ลองใหม่อีกครั้ง', opening: 'กำลังเปิด…' }
+  : { lock: 'This page is locked', hint: 'Enter the password', open: 'Open', wrong: 'Wrong password. Try again.', opening: 'Opening…' };
+---
+<div class="mv" data-lang={lang}>
+  <script type="application/json" id="mv-sealed" set:html={JSON.stringify(sealed)} />
+
+  <form class="mv-lock" id="mv-lock" autocomplete="off">
+    <p class="mv-lock-title">{t.lock}</p>
+    <label class="mv-lock-label" for="mv-pass">{t.hint}</label>
+    <div class="mv-lock-row">
+      <input id="mv-pass" type="password" required autocomplete="current-password" />
+      <button type="submit" id="mv-open">{t.open}</button>
+    </div>
+    <p class="mv-lock-error" id="mv-error" role="alert" hidden>{t.wrong}</p>
+    <p class="mv-lock-busy" id="mv-busy" hidden>{t.opening}</p>
+  </form>
+
+  <main class="mv-report" id="mv-report" hidden></main>
+  <div class="mv-tip" id="mv-tip" role="tooltip"></div>
+</div>
+
+<style is:global>
+  .mv {
+    --paper: #fdfcf8;
+    --ink: #2b2a27;
+    --ink-2: #67625a;
+    --rule: #e7e2d7;
+    --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c5: #ee7fac;
+    --num: 'Funnel Sans', system-ui, sans-serif;
+    --display: 'Funnel Display', 'Bai Jamjuree', sans-serif;
+    min-height: 100vh;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Funnel Sans', 'Bai Jamjuree', system-ui, sans-serif;
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: 100%;
+  }
+  .mv[data-lang='th'] { font-family: 'Bai Jamjuree', 'Funnel Sans', system-ui, sans-serif; --display: 'Bai Jamjuree', sans-serif; }
+  .mv * { box-sizing: border-box; }
+  .mv-ph { display: inline-block; }
+  .mv-num { font-family: var(--num); font-variant-numeric: tabular-nums lining-nums; }
+
+  /* Lock screen */
+  .mv-lock { max-width: 360px; margin: 0 auto; padding: 24vh 24px 0; }
+  .mv-lock-title { font-family: var(--display); font-size: 26px; font-weight: 600; margin: 0 0 24px; line-height: 1.3; }
+  .mv-lock-label { display: block; font-size: 15px; color: var(--ink-2); margin-bottom: 10px; }
+  .mv-lock-row { display: flex; gap: 8px; }
+  .mv-lock input { flex: 1; min-width: 0; font: inherit; font-size: 17px; padding: 13px 14px; border: 1px solid #d9d3c6; border-radius: 10px; background: #fff; color: var(--ink); }
+  .mv-lock input:focus { outline: 2px solid var(--ink); outline-offset: 1px; border-color: var(--ink); }
+  .mv-lock button { font: inherit; font-size: 17px; font-weight: 600; padding: 13px 20px; border: 0; border-radius: 10px; background: var(--ink); color: var(--paper); cursor: pointer; }
+  .mv-lock button:disabled { opacity: .5; cursor: wait; }
+  .mv-lock-error { color: #a61b1b; font-size: 15px; margin-top: 14px; }
+  .mv-lock-busy { color: var(--ink-2); font-size: 15px; margin-top: 14px; }
+
+  /* Report */
+  .mv-report { max-width: 720px; margin: 0 auto; padding: 72px 24px 96px; }
+  .mv-title { font-family: var(--display); font-size: clamp(34px, 6vw, 50px); font-weight: 700; line-height: 1.15; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+  .mv[data-lang='en'] .mv-title { letter-spacing: -0.02em; line-height: 1.05; }
+  .mv-dateline { font-size: 18px; font-weight: 500; margin: 12px 0 0; }
+  .mv-lede { font-size: 16px; color: var(--ink-2); margin: 6px 0 0; max-width: 54ch; line-height: 1.6; text-wrap: pretty; }
+
+  .mv-hero { margin-top: 48px; border-top: 2px solid var(--ink); padding-top: 24px; display: grid; grid-template-columns: 1fr minmax(240px, 300px); gap: 24px 48px; align-items: end; }
+  .mv-hero-label { grid-column: 1 / -1; font-size: 17px; margin: 0; }
+  .mv-hero-value { font-family: var(--num); font-size: clamp(64px, 13vw, 104px); font-weight: 600; line-height: .9; letter-spacing: -0.035em; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+  .mv-hero-unit { display: block; font-family: var(--display); font-size: 18px; font-weight: 500; color: var(--ink-2); letter-spacing: 0; margin-top: 14px; }
+  .mv-recipe { margin: 0; padding: 0; list-style: none; font-size: 16px; }
+  .mv-recipe li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--rule); }
+  .mv-recipe li:first-child { border-top: 1px solid var(--rule); }
+  .mv-recipe .mv-num { font-weight: 600; }
+  .mv-recipe .mv-recipe-sum { border-bottom: 0; border-top: 1px solid var(--ink); font-weight: 600; }
+
+  .mv-tiles { display: grid; grid-template-columns: repeat(var(--cols, 4), 1fr); gap: 0 24px; margin: 56px 0 0; padding: 0; list-style: none; }
+  .mv-tile { border-top: 1px solid var(--rule); padding: 14px 0 22px; }
+  .mv-tile-v { font-family: var(--num); font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; line-height: 1.1; letter-spacing: -0.015em; }
+  .mv-tile-l { font-size: 15px; color: var(--ink-2); margin-top: 6px; line-height: 1.45; text-wrap: pretty; }
+
+  .mv-h2 { font-family: var(--display); font-size: 24px; font-weight: 600; line-height: 1.3; margin: 80px 0 0; text-wrap: balance; }
+  .mv-note { font-size: 15px; color: var(--ink-2); margin: 16px 0 0; line-height: 1.6; max-width: 62ch; text-wrap: pretty; }
+  .mv-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 15px; color: var(--ink-2); line-height: 1.45; }
+  .mv-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 7px; vertical-align: 0; }
+
+  .mv-chart { margin-top: 20px; min-height: 40px; -webkit-tap-highlight-color: transparent; }
+  .mv-chart svg { display: block; width: 100%; overflow: visible; touch-action: manipulation; }
+  .mv-chart .mv-axis { fill: var(--ink-2); font-size: 13px; }
+  .mv-chart .mv-total { fill: var(--ink); font-family: var(--num); font-variant-numeric: tabular-nums; font-weight: 600; font-size: 13px; }
+  .mv-chart .mv-zero { fill: #b5ae9f; font-weight: 400; }
+  .mv-chart .mv-col { cursor: pointer; }
+  .mv-chart .mv-col path, .mv-chart .mv-col text { transition: opacity .15s; }
+  .mv-chart svg.is-focus .mv-col:not(.is-on) path { opacity: .28; }
+  .mv-chart svg.is-focus .mv-col:not(.is-on) text { opacity: .45; }
+  .mv-chart .mv-col.is-on .mv-axis { fill: var(--ink); }
+
+  .mv-table { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 16px; }
+  .mv-table th { text-align: left; font-weight: 500; font-size: 14px; color: var(--ink-2); padding: 0 16px 8px 0; border-bottom: 1px solid var(--ink); }
+  .mv-table td { padding: 13px 16px 13px 0; border-bottom: 1px solid var(--rule); vertical-align: top; line-height: 1.5; }
+  .mv-table .mv-k { white-space: nowrap; color: var(--ink-2); font-size: 15px; }
+  .mv-table.is-named .mv-k { white-space: normal; color: var(--ink); font-weight: 600; width: 30%; }
+  .mv-table.is-named .mv-d { color: var(--ink-2); }
+  .mv-table .mv-a { text-align: right; padding-right: 0; white-space: nowrap; font-weight: 600; font-family: var(--num); font-variant-numeric: tabular-nums lining-nums; }
+  .mv-table th.mv-a { font-family: inherit; font-weight: 500; }
+
+  .mv-ask { margin: 96px 0 0; border-top: 2px solid var(--ink); padding-top: 28px; font-family: var(--display); font-size: clamp(26px, 5vw, 36px); font-weight: 600; line-height: 1.35; text-wrap: balance; }
+  .mv-foot { margin-top: 56px; font-size: 13px; color: var(--ink-2); }
+
+  .mv-tip { position: fixed; left: 0; top: 0; pointer-events: none; display: none; background: #fff; color: var(--ink); border: 1px solid #ddd6c8; border-radius: 10px; padding: 10px 14px 11px; font-size: 15px; line-height: 1.55; box-shadow: 0 4px 16px rgba(43,42,39,.08); z-index: 10; min-width: 180px; max-width: min(320px, calc(100vw - 16px)); }
+  .mv-tip-h { font-weight: 600; margin-bottom: 4px; }
+  .mv-tip-r { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; }
+  .mv-tip-r span { color: var(--ink-2); }
+  .mv-tip-r b { font-family: var(--num); font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+  .mv-tip-r.is-sum { border-top: 1px solid var(--rule); margin-top: 4px; padding-top: 4px; }
+  .mv-tip-r.is-sum span { color: var(--ink); }
+  .mv-tip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 7px; flex: none; }
+
+  @media (max-width: 640px) {
+    .mv-report { padding: 44px 20px 72px; }
+    .mv-hero { grid-template-columns: 1fr; margin-top: 36px; }
+    .mv-tiles { grid-template-columns: 1fr 1fr; gap: 0 20px; margin-top: 40px; }
+    .mv-tile-v { font-size: 26px; }
+    .mv-h2 { font-size: 22px; margin-top: 64px; }
+
+    /* tables become stacked ledger rows: no sideways scroll on a phone */
+    .mv-table thead tr { display: flex; justify-content: flex-end; border-bottom: 1px solid var(--ink); }
+    .mv-table thead th { border: 0; padding: 0 0 8px; }
+    .mv-table thead th:not(.mv-a) { display: none; }
+    .mv-table tbody tr { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; row-gap: 2px; padding: 13px 0; border-bottom: 1px solid var(--rule); }
+    .mv-table td { display: block; padding: 0; border: 0; }
+    .mv-table .mv-k { grid-column: 1 / -1; font-size: 14px; }
+    .mv-table .mv-d { grid-column: 1; }
+    .mv-table .mv-a { grid-column: 2; grid-row: 2; }
+    .mv-table.is-named .mv-k { grid-column: 1; width: auto; font-size: 16px; }
+    .mv-table.is-named .mv-a { grid-row: 1; }
+    .mv-table.is-named .mv-d { grid-column: 1 / -1; font-size: 15px; }
+  }
+</style>
+
+<script>
+  type Sealed = { v: number; iter: number; salt: string; iv: string; ct: string };
+  type Series = { k: string; c: number; d: number[] };
+  type Report = {
+    lang: 'th' | 'en'; title: string; period: string; lede: string;
+    hero: { value: string; unit: string; label: string; parts: [string, string][] };
+    tiles: { v: string; l: string }[];
+    monthly: { title: string; months: string[]; series: Series[]; note: string };
+    home: { title: string; months: string[]; d: number[]; label: string; note: string };
+    sections: { title: string; cols: string[]; rows: string[][] }[];
+    ask: string;
+  };
+
+  const root = document.querySelector<HTMLElement>('.mv')!;
+  const sealed: Sealed = JSON.parse(document.getElementById('mv-sealed')!.textContent || '{}');
+  const form = document.getElementById('mv-lock') as HTMLFormElement;
+  const input = document.getElementById('mv-pass') as HTMLInputElement;
+  const btn = document.getElementById('mv-open') as HTMLButtonElement;
+  const err = document.getElementById('mv-error')!;
+  const busy = document.getElementById('mv-busy')!;
+  const report = document.getElementById('mv-report')!;
+  const tip = document.getElementById('mv-tip')!;
+
+  const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+  async function decrypt(pass: string): Promise<Report> {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: unb64(sealed.salt), iterations: sealed.iter, hash: 'SHA-256' },
+      base, { name: 'AES-GCM', length: 256 }, false, ['decrypt'],
+    );
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(sealed.iv) }, key, unb64(sealed.ct));
+    return JSON.parse(new TextDecoder().decode(plain));
+  }
+
+  async function unlock(pass: string) {
+    btn.disabled = true; err.hidden = true; busy.hidden = false;
+    try {
+      const data = await decrypt(pass);
+      form.remove();
+      render(data);
+    } catch {
+      err.hidden = false; input.select();
+    } finally {
+      btn.disabled = false; busy.hidden = true;
+    }
+  }
+
+  form.addEventListener('submit', (e) => { e.preventDefault(); if (input.value) unlock(input.value); });
+  const k = new URLSearchParams(location.hash.slice(1)).get('k');
+  if (k) { history.replaceState(null, '', location.pathname); unlock(k); } else { input.focus(); }
+
+  // ---------- rendering ----------
+  const el = (tag: string, cls?: string, text?: string) => {
+    const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n;
+  };
+  const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
+  const color = (i: number) => `var(--c${i})`;
+  const num = (text: string) => el('span', 'mv-num', text);
+  const DATE_COLS = ['เดือน', 'วันที่', 'date', 'month'];
+  // Thai has no spaces between words, so browsers break display lines mid-phrase.
+  // For Thai headings, keep each space-separated phrase whole and break only at the spaces.
+  let isTh = false;
+  const say = (tag: string, cls: string, text: string) => {
+    if (!isTh) return el(tag, cls, text);
+    const n = el(tag, cls);
+    text.split(' ').forEach((w, i) => { if (i) n.append(' '); n.append(el('span', 'mv-ph', w)); });
+    return n;
+  };
+
+  function render(d: Report) {
+    const th = d.lang === 'th'; isTh = th;
+    document.title = `${d.title} · ${d.period}`;
+    report.append(say('h1', 'mv-title', d.title), el('p', 'mv-dateline', d.period), el('p', 'mv-lede', d.lede));
+
+    // The number, then how it is built.
+    const hero = el('section', 'mv-hero');
+    hero.append(say('p', 'mv-hero-label', d.hero.label));
+    const hv = el('div', 'mv-hero-value', d.hero.value); hv.append(el('span', 'mv-hero-unit', d.hero.unit));
+    const recipe = el('ul', 'mv-recipe');
+    d.hero.parts.forEach(([l, v]) => { const li = el('li'); li.append(el('span', '', l), num(v)); recipe.append(li); });
+    hero.append(hv, recipe); report.append(hero);
+
+    const tiles = el('ul', 'mv-tiles');
+    tiles.style.setProperty('--cols', String(d.tiles.length % 3 === 0 ? 3 : Math.min(4, d.tiles.length)));
+    d.tiles.forEach((t) => { const c = el('li', 'mv-tile'); c.append(el('div', 'mv-tile-v', t.v), el('div', 'mv-tile-l', t.l)); tiles.append(c); });
+    report.append(tiles);
+
+    report.append(say('h2', 'mv-h2', d.monthly.title));
+    const lg = el('ul', 'mv-legend');
+    d.monthly.series.forEach((s) => { const li = el('li'); const i = el('i'); i.style.background = color(s.c); li.append(i, document.createTextNode(s.k)); lg.append(li); });
+    report.append(lg, barChart(d.monthly.months, d.monthly.series, 300, th), el('p', 'mv-note', d.monthly.note));
+
+    report.append(say('h2', 'mv-h2', d.home.title));
+    report.append(barChart(d.home.months, [{ k: d.home.label, c: 1, d: d.home.d }], 220, th), el('p', 'mv-note', d.home.note));
+
+    d.sections.forEach((s) => {
+      report.append(say('h2', 'mv-h2', s.title));
+      const named = !DATE_COLS.includes((s.cols[0] || '').trim().toLowerCase());
+      const tb = el('table', named ? 'mv-table is-named' : 'mv-table');
+      const last = s.cols.length - 1;
+      const cls = (i: number) => (i === 0 ? 'mv-k' : i === last ? 'mv-a' : 'mv-d');
+      const thead = el('thead'); const tr = el('tr');
+      s.cols.forEach((c, i) => tr.append(el('th', cls(i), c))); thead.append(tr); tb.append(thead);
+      const body = el('tbody');
+      s.rows.forEach((r) => { const row = el('tr'); r.forEach((c, i) => row.append(el('td', cls(i), c))); body.append(row); });
+      tb.append(body); report.append(tb);
+    });
+
+    if (d.ask) report.append(say('p', 'mv-ask', d.ask));
+    report.append(el('p', 'mv-foot', th ? 'ข้อมูลจากรายการเดินบัญชีและสลิปจริง · bigf.me' : 'From real statements and slips · bigf.me'));
+    report.hidden = false;
+  }
+
+  // ---------- chart ----------
+  // Drawn at the real container width (so type stays real size): horizontal rows on
+  // phones, columns on wider screens. Every bar carries its own total; no axis to decode.
+  const NS = 'http://www.w3.org/2000/svg';
+  let hideActive: (() => void) | null = null;
+  const hideTip = () => { tip.style.display = 'none'; hideActive?.(); hideActive = null; };
+  document.addEventListener('click', hideTip);
+  addEventListener('scroll', hideTip, { passive: true });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
+
+  function tipContent(month: string, segs: { s: Series; v: number }[], total: number, th: boolean) {
+    tip.replaceChildren(el('div', 'mv-tip-h', month));
+    const row = (label: string, v: number, c?: number, sum = false) => {
+      const r = el('div', sum ? 'mv-tip-r is-sum' : 'mv-tip-r'); const l = el('span');
+      if (c) { const i = el('i'); i.style.background = color(c); l.append(i); }
+      l.append(document.createTextNode(label)); r.append(l, el('b', '', fmt(v))); tip.append(r);
+    };
+    if (!segs.length) row(th ? 'ไม่มี' : 'None', 0);
+    segs.forEach((o) => row(o.s.k, o.v, segs.length > 1 ? o.s.c : undefined));
+    if (segs.length > 1) row(th ? 'รวม' : 'Total', total, undefined, true);
+  }
+
+  function placeTip(x: number, y: number, touch: boolean) {
+    tip.style.display = 'block';
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    const left = Math.max(8, Math.min(x - (touch ? w / 2 : -14), innerWidth - w - 8));
+    let top = touch ? y - h - 20 : y + 16;
+    if (top < 8) top = y + 24;
+    if (top + h > innerHeight - 8) top = y - h - 16;
+    tip.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+  }
+
+  function barChart(months: string[], series: Series[], height: number, th: boolean) {
+    const wrap = el('div', 'mv-chart');
+    let lastW = 0;
+    const draw = () => {
+      const W = Math.floor(wrap.clientWidth); if (!W || W === lastW) return; lastW = W;
+      hideTip(); wrap.replaceChildren(drawChart(months, series, W, height, th));
+    };
+    new ResizeObserver(draw).observe(wrap);
+    return wrap;
+  }
+
+  function drawChart(months: string[], series: Series[], W: number, height: number, th: boolean) {
+    const horizontal = W < 560;
+    const totals = months.map((_, i) => series.reduce((a, s) => a + (s.d[i] || 0), 0));
+    const max = Math.max(1, ...totals);
+    const svg = document.createElementNS(NS, 'svg');
+    const mk = (parent: Element, tag: string, a: Record<string, string | number>, text?: string) => {
+      const n = document.createElementNS(NS, tag); for (const k in a) n.setAttribute(k, String(a[k]));
+      if (text != null) n.textContent = text; parent.append(n); return n;
+    };
+    const R = 3, GAP = 2;
+    let H: number;
+    if (horizontal) {
+      const rowH = 34, bar = 12, labelW = 50, valueW = 78;
+      const len = W - labelW - valueW;
+      H = months.length * rowH;
+      months.forEach((m, i) => {
+        const g = mk(svg, 'g', { class: 'mv-col' });
+        const cy = i * rowH + rowH / 2;
+        mk(g, 'rect', { x: 0, y: i * rowH, width: W, height: rowH, fill: 'transparent' });
+        mk(g, 'text', { x: 0, y: cy + 5, class: 'mv-axis' }, m);
+        const segs = series.map((s) => ({ s, v: s.d[i] || 0 })).filter((o) => o.v > 0);
+        let x = labelW;
+        segs.forEach((o, j) => {
+          const end = j === segs.length - 1;
+          const w = Math.max(0, (o.v / max) * len - (end ? 0 : GAP)); if (w < .5) return;
+          const r = end ? Math.min(R, w, bar / 2) : 0, y0 = cy - bar / 2, y1 = cy + bar / 2;
+          mk(g, 'path', { fill: color(o.s.c), d: `M${x},${y0}H${x + w - r}${r ? `Q${x + w},${y0} ${x + w},${y0 + r}` : ''}V${y1 - r}${r ? `Q${x + w},${y1} ${x + w - r},${y1}` : ''}H${x}Z` });
+          x += w + (end ? 0 : GAP);
+        });
+        const zero = totals[i] <= 0;
+        mk(g, 'text', { x: zero ? labelW : x + 8, y: cy + 5, class: zero ? 'mv-total mv-zero' : 'mv-total' }, zero ? '0' : fmt(totals[i]));
+        bindCol(svg, g, m, segs, totals[i], th);
+      });
+    } else {
+      H = height;
+      const T = 24, B = 32, cw = W / months.length, bw = Math.min(26, cw * 0.46);
+      const y = (v: number) => H - B - (v / max) * (H - B - T);
+      months.forEach((m, i) => {
+        const g = mk(svg, 'g', { class: 'mv-col' });
+        const cx = cw * i + cw / 2;
+        mk(g, 'rect', { x: cw * i, y: 0, width: cw, height: H, fill: 'transparent' });
+        mk(g, 'text', { x: cx, y: H - 8, 'text-anchor': 'middle', class: 'mv-axis' }, m);
+        const segs = series.map((s) => ({ s, v: s.d[i] || 0 })).filter((o) => o.v > 0);
+        let acc = 0;
+        segs.forEach((o, j) => {
+          const top = j === segs.length - 1;
+          const y0 = y(acc), y1 = y(acc + o.v); acc += o.v;
+          const h = Math.max(0, y0 - y1 - (top ? 0 : GAP)); if (h < .5) return;
+          const r = top ? Math.min(R, h) : 0, x = cx - bw / 2;
+          mk(g, 'path', { fill: color(o.s.c), d: `M${x},${y0}V${y0 - h + r}${r ? `Q${x},${y0 - h} ${x + r},${y0 - h}` : ''}H${x + bw - r}${r ? `Q${x + bw},${y0 - h} ${x + bw},${y0 - h + r}` : ''}V${y0}Z` });
+        });
+        const zero = totals[i] <= 0;
+        mk(g, 'text', { x: cx, y: y(totals[i]) - 8, 'text-anchor': 'middle', class: zero ? 'mv-total mv-zero' : 'mv-total' }, zero ? '0' : fmt(totals[i]));
+        bindCol(svg, g, m, segs, totals[i], th);
+      });
+      mk(svg, 'line', { x1: 0, x2: W, y1: H - B + .5, y2: H - B + .5, stroke: '#cfc8b9', 'stroke-width': 1 });
+    }
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', String(H));
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', months.map((m, i) => `${m} ${fmt(totals[i])}`).join(', '));
+    return svg;
+  }
+
+  function bindCol(svg: SVGElement, g: Element, m: string, segs: { s: Series; v: number }[], total: number, th: boolean) {
+    const on = () => {
+      hideActive?.();
+      svg.classList.add('is-focus'); g.classList.add('is-on');
+      tipContent(m, segs, total, th);
+      hideActive = () => { svg.classList.remove('is-focus'); g.classList.remove('is-on'); };
+    };
+    g.addEventListener('pointerenter', (e) => { if ((e as PointerEvent).pointerType === 'mouse') { on(); placeTip((e as PointerEvent).clientX, (e as PointerEvent).clientY, false); } });
+    g.addEventListener('pointermove', (e) => { if ((e as PointerEvent).pointerType === 'mouse' && tip.style.display === 'block') placeTip((e as PointerEvent).clientX, (e as PointerEvent).clientY, false); });
+    g.addEventListener('pointerleave', (e) => { if ((e as PointerEvent).pointerType === 'mouse') hideTip(); });
+    // Tap (touch/pen): toggle. The document click handler closes it on a tap elsewhere.
+    let downType = 'mouse';
+    g.addEventListener('pointerdown', (e) => { downType = (e as PointerEvent).pointerType; });
+    g.addEventListener('click', (e) => {
+      const me = e as MouseEvent; e.stopPropagation();
+      if (downType === 'mouse') return;
+      if (g.classList.contains('is-on')) { hideTip(); return; }
+      on(); placeTip(me.clientX, me.clientY, true);
+    });
+  }
+</script>
