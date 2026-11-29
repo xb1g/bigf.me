@@ -16,6 +16,7 @@ export type Data = {
   investing: null | { title: string; rows: [string, string, string][] };
   notes: string[];
   ask: string;
+  daily?: { title: string; unit: string; days: number; items: [string, number, string | null][]; total: number };
 };
 
 type Row = Tx & { i: number; m: string; s: string };
@@ -309,6 +310,19 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
       ),
     ),
   );
+
+  // ---------- per day: plain numbers, no prose ----------
+  if (D.daily) {
+    const dd = D.daily;
+    root.append(h('section', { class: 'mv-daily', 'aria-label': dd.title },
+      h('div', { class: 'mv-daily-head' },
+        h('h2', { class: 'mv-h3' }, dd.title),
+        h('p', { class: 'mv-daily-total mv-num' }, fmt(dd.total), h('span', null, ` ${dd.unit}`))),
+      h('ul', { class: 'mv-daily-list' }, dd.items.map(([label, v, cat]) => h('li', null,
+        h('button', { type: 'button', class: 'mv-daily-item', onclick: () => preset(cat ? { bucket: 'everyday', range: backRange, cat } : { bucket: 'everyday', range: backRange }, listSec) },
+          h('span', { class: 'mv-daily-v mv-num' }, fmt(v)),
+          h('span', { class: 'mv-daily-l' }, label)))))));
+  }
 
   // ---------- key numbers ----------
   type Key = { v: string; money: boolean; l: string; sub: string; f: Partial<Filters>; pressable: boolean };
