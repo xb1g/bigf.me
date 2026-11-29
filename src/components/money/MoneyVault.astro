@@ -4,12 +4,15 @@
 // After unlock, ./dashboard.ts renders the interactive report from the decrypted payload.
 interface Props {
   sealed: { v: number; iter: number; salt: string; iv: string; ct: string };
-  lang: 'th' | 'en';
+  lang: 'th' | 'en' | 'zh';
 }
 const { sealed, lang } = Astro.props;
-const t = lang === 'th'
-  ? { lock: 'หน้านี้ล็อกไว้', hint: 'ใส่รหัสที่บิ๊กส่งให้', open: 'เปิดดู', wrong: 'รหัสไม่ถูก ลองใหม่อีกครั้ง', opening: 'กำลังเปิด…', openingSub: 'กำลังถอดรหัสข้อมูลในเครื่องนี้ ใช้เวลาไม่กี่วินาที' }
-  : { lock: 'This page is locked', hint: 'Enter the password', open: 'Open', wrong: 'Wrong password. Try again.', opening: 'Opening…', openingSub: 'Decrypting on this device. This takes a few seconds.' };
+const STRINGS = {
+  zh: { lock: '此页面已锁定', hint: '请输入 Big 发给你的密码', open: '打开', wrong: '密码不对，请再试一次', opening: '正在打开…', openingSub: '正在这台设备上解密，需要几秒钟' },
+  th: { lock: 'หน้านี้ล็อกไว้', hint: 'ใส่รหัสที่บิ๊กส่งให้', open: 'เปิดดู', wrong: 'รหัสไม่ถูก ลองใหม่อีกครั้ง', opening: 'กำลังเปิด…', openingSub: 'กำลังถอดรหัสข้อมูลในเครื่องนี้ ใช้เวลาไม่กี่วินาที' },
+  en: { lock: 'This page is locked', hint: 'Enter the password', open: 'Open', wrong: 'Wrong password. Try again.', opening: 'Opening…', openingSub: 'Decrypting on this device. This takes a few seconds.' },
+};
+const t = STRINGS[lang];
 ---
 <div class="mv" data-lang={lang}>
   <script type="application/json" id="mv-sealed" set:html={JSON.stringify(sealed)} />
@@ -53,6 +56,10 @@ const t = lang === 'th'
   .mv[data-lang='th'], html[lang='th'] .mv-sheet, html[lang='th'] .mv-tip {
     --body: 'Bai Jamjuree', 'Funnel Sans', system-ui, sans-serif;
     --display: 'Bai Jamjuree', 'Funnel Display', system-ui, sans-serif;
+  }
+  .mv[data-lang='zh'], html[lang='zh-Hans'] .mv-sheet, html[lang='zh-Hans'] .mv-tip {
+    --body: 'Funnel Sans', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
+    --display: 'Funnel Display', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
   }
   .mv {
     min-height: 100vh;
@@ -190,6 +197,7 @@ const t = lang === 'th'
   .mvc-col.is-dim .mvc-seg.is-off { opacity: .1; }
 
   .mv-ex-grid { display: grid; grid-template-columns: minmax(280px, 340px) 1fr; gap: 0 56px; margin-top: 48px; align-items: start; }
+  .mv-ex-grid.is-summary { grid-template-columns: minmax(0, 720px); }
   .mv-cats-sec { position: sticky; top: calc(var(--fb-h) + 20px); padding-top: 4px; }
   .mv-cats { list-style: none; margin: 14px 0 0; padding: 0; }
   .mv-cat { display: block; width: 100%; padding: 9px 0 10px; border-bottom: 1px solid var(--rule); transition: opacity .15s; }
@@ -377,6 +385,22 @@ const t = lang === 'th'
   }
   .mv .mv-cat.is-back .mv-cat-v, .mv .mv-cat.is-back .mv-cat-p { color: #0f7a3d; }
   .mv .mv-cat.is-back { border-top: 1px dashed #d8d1c2; margin-top: 6px; padding-top: 10px; }
+  .mv .mv-cat-back { color: #0f7a3d; font-size: 12.5px; font-weight: 400; }
+  .mv .mv-period-seg { margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .mv .mv-period-seg button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid #d8d1c2; background: transparent; color: inherit; cursor: pointer; }
+  .mv .mv-period-seg button[aria-pressed="true"] { background: #2b2a27; color: #fdfcf8; border-color: #2b2a27; }
+  .mv .mv-sliplink { display: inline-block; margin: 4px 0 14px; font-size: 14px; font-weight: 600; color: #2b2a27; text-decoration: underline; text-underline-offset: 3px; }
+  .mv .mv-daily { margin: 8px 0 32px; }
+  .mv .mv-daily-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border-bottom: 1px solid #2b2a27; padding-bottom: 8px; }
+  .mv .mv-daily-total { font-family: 'Funnel Display', sans-serif; font-size: 28px; font-weight: 700; margin: 0; }
+  .mv .mv-daily-total span { font-size: 14px; font-weight: 500; color: #6f6a60; }
+  .mv .mv-daily-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: #e7e2d7; border-bottom: 1px solid #e7e2d7; }
+  .mv .mv-daily-list li { display: flex; background: #fdfcf8; }
+  .mv .mv-daily-item { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 14px 4px 14px 0; background: #fdfcf8; cursor: pointer; }
+  .mv .mv-daily-item:focus-visible { outline: 2px solid #2b2a27; outline-offset: -2px; }
+  .mv .mv-daily-v { font-family: 'Funnel Display', sans-serif; font-size: 26px; font-weight: 700; line-height: 1.1; }
+  .mv .mv-daily-l { font-size: 13px; color: #6f6a60; line-height: 1.35; }
+  @media (min-width: 700px) { .mv .mv-daily-list { grid-template-columns: repeat(6, 1fr); } }
 </style>
 
 <script>

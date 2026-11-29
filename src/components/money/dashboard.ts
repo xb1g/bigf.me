@@ -6,7 +6,9 @@ export type Tx = {
   who: string; cat: string; b: string; memo?: string; slip: boolean;
 };
 export type Data = {
-  lang: 'en' | 'th';
+  lang: 'en' | 'th' | 'zh';
+  // Summary pages carry monthly category totals instead of single payments: no list, no detail sheet.
+  summary?: boolean;
   title: string; period: string; lede: string;
   fx: number;
   need: { value: number; label: string; parts: [string, number][] };
@@ -16,6 +18,7 @@ export type Data = {
   investing: null | { title: string; rows: [string, string, string][] };
   notes: string[];
   ask: string;
+  daily?: { title: string; unit: string; days: number; items: [string, number, string | null][]; total: number };
 };
 
 type Row = Tx & { i: number; m: string; s: string };
@@ -35,14 +38,17 @@ const CTX_COLOR = '#9a9387';
 const MONTHS = {
   en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
   th: ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'],
+  zh: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
 };
 const MONTHS_LONG = {
   en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   th: ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'],
+  zh: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
 };
 const DAYS = {
   en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
   th: ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'],
+  zh: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
 };
 
 const STR = {
@@ -77,6 +83,9 @@ const STR = {
     searchChip: (q: string) => `“${q}”`, of: (a: number, b: number) => `${a} of ${b}`,
     gfSent: 'Sent', gfBack: 'Got back', gfNet: 'Net',
     gfSub: 'Every payment to and from this person, across all groups (some are spending, some are not).',
+    money: (v: string) => `฿${v}`, cur: '฿', unit: ' THB', suffix: '', total: 'Total', net: 'net',
+    paidBack: (a: string, b: string) => ` · paid ${a}, got back ${b}`,
+    pAll: 'All', pUs: (r: string) => `US semester ${r}`, pTh: (r: string) => `Thailand ${r}`, pAria: 'Period',
   },
   th: {
     perMonth: 'บาท ต่อเดือน', sum: (s: string, v: string) => `รวมได้ ${s} ปัดเป็น ${v}`, estimate: 'ประมาณการ ยังไม่มีบิล',
@@ -109,12 +118,51 @@ const STR = {
     searchChip: (q: string) => `“${q}”`, of: (a: number, b: number) => `${a} จาก ${b}`,
     gfSent: 'โอนไป', gfBack: 'ได้คืน', gfNet: 'สุทธิ',
     gfSub: 'ทุกรายการกับคนนี้ รวมทุกกลุ่ม',
+    money: (v: string) => `${v} บาท`, cur: '', unit: ' บาท', suffix: ' บาท', total: 'รวม', net: 'หักออก',
+    paidBack: (a: string, b: string) => ` · จ่าย ${a} เพื่อนคืน ${b}`,
+    pAll: 'ทั้งหมด', pUs: (r: string) => `อเมริกา ${r}`, pTh: (r: string) => `ไทย ${r}`, pAria: 'ช่วงเวลา',
+  },
+  zh: {
+    perMonth: '泰铢 / 月', sum: (s: string, v: string) => `合计 ${s}，约 ${v}`, estimate: '估算，还没有账单',
+    kEveryday: '日常开销，每月', kEverydaySub: (r: string) => `回曼谷后 ${r} 平均`,
+    kUs: '在美国时，每月', kUsSub: (r: string) => `${r} 平均，含美国房租`,
+    kHome: '家里给的，合计', kHomeSub: (m: string) => m,
+    kNone: '没有收到家里钱的月份', kNoneVal: (a: number, b: number) => `${a} / ${b} 个月`, kNoneSub: (d: string) => `最近一次 ${d}`,
+    kTotal: '总共花了', kTotalSub: (r: string) => `${r}，所有账户`,
+    chartTitle: '每月开销', chartHint: '点月份或颜色，看那一类花了多少。',
+    chartOnly: (c: string) => `只看：${c}`, ctxChart: (b: string) => `${b}，每月（不算开销）`,
+    catTitle: '花在哪里', listTitle: '明细',
+    spending: '开销', moneyIn: '收入', everything: '全部',
+    newest: '最新', largest: '最大', allAccts: '所有账户',
+    search: '搜索', clear: '清除', clearAll: '清除筛选',
+    rows: (n: number) => `${fmt(n)} 笔`,
+    out: '支出', in: '收入', toList: '看分类',
+    more: (n: number) => `再看 ${fmt(n)} 笔`, all: (n: number) => `看全部 ${fmt(n)} 笔`,
+    noMatch: '没有符合的内容。',
+    allCats: (n: number) => `看全部 ${n} 类`, fewerCats: '收起',
+    ctxTitle: '不算开销的钱', ctxSub: '进出账户但不是花掉的钱。列出来是为了完整，没有算进开销。',
+    ctxOut: '转出', ctxIn: '转入', count: (n: number) => `${n} 笔`,
+    usdNote: '已经算在美国期间的开销里（Chase）',
+    investSee: (n: number) => `看 ${n} 笔投资`,
+    notesTitle: '说明', foot: '数据来自银行流水和转账单据 · bigf.me',
+    fCat: '类别', fBucket: '分组', fAcct: '账户', fMonth: '月份', fUsd: '美元', fSource: '来源', fMemo: '备注',
+    slipYes: '收款人来自保存的转账单据', slipNo: '来自银行流水（没有单据）',
+    notSpend: '不算开销', atFx: (fx: number) => `按 1 美元 = ${fx} 泰铢`,
+    samePayee: (n: number) => `这个收款人的全部 ${n} 笔`, close: '关闭', prev: '上一个', next: '下一个',
+    filterBy: '只看这个', removeFilter: (f: string) => `去掉筛选：${f}`,
+    searchChip: (q: string) => `“${q}”`, of: (a: number, b: number) => `${a} / ${b}`,
+    gfSent: '转出', gfBack: '收回', gfNet: '净额',
+    gfSub: '和这个人之间的全部转账。',
+    money: (v: string) => `${v} 泰铢`, cur: '', unit: ' 泰铢', suffix: ' 泰铢', total: '合计', net: '已扣除',
+    paidBack: (a: string, b: string) => ` · 付了 ${a}，朋友还了 ${b}`,
+    pAll: '全部', pUs: (r: string) => `美国 ${r}`, pTh: (r: string) => `泰国 ${r}`, pAria: '时间段',
   },
 };
 
 const ACCT = {
   en: { KTB: 'Krungthai', MAKE: 'KBank MAKE', Chase: 'Chase (US)', TTB: 'ttb' } as Record<string, string>,
   th: { KTB: 'กรุงไทย', MAKE: 'KBank MAKE', Chase: 'Chase (อเมริกา)', TTB: 'ทีทีบี' } as Record<string, string>,
+  zh: { KTB: '泰京银行', MAKE: '开泰 MAKE', Chase: 'Chase（美国）', TTB: 'TTB' } as Record<string, string>,
 };
 
 // ---------- formatting ----------
@@ -164,9 +212,11 @@ const sw = (color: string, hollow = false) =>
 
 // ---------- mount ----------
 export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
-  const L = D.lang === 'th' ? 'th' : 'en';
+  const L = D.lang === 'th' || D.lang === 'zh' ? D.lang : 'en';
   const T = STR[L];
   const isTh = L === 'th';
+  const isZh = L === 'zh';
+  const summary = !!D.summary;
   const spendSet = new Set(D.spendBuckets);
   const bucketLabel = (b: string) => D.buckets[b] || b;
   const bucketColor = (b: string) => (b === 'home' ? HOME_COLOR : BUCKET_COLOR[b] || CTX_COLOR);
@@ -194,9 +244,11 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
   const fullRange = { from: allMonths[0], to: allMonths[allMonths.length - 1] };
   const dayOf = (d: string) => new Date(d + 'T00:00:00Z').getUTCDay();
   const dayLabel = (d: string) => `${DAYS[L][dayOf(d)]} ${Number(d.slice(8, 10))} ${mShort(d.slice(0, 7))}`;
-  const dateLong = (d: string) => `${Number(d.slice(8, 10))} ${mLong(d.slice(0, 7))} ${Number(d.slice(0, 4)) + (isTh ? 543 : 0)}`;
-  const shortDate = (d: string) => `${Number(d.slice(8, 10))} ${mShort(d.slice(0, 7))}`;
-  const money = (n: number) => (isTh ? `${fmt(n)} บาท` : `฿${fmt(n)}`);
+  const dateLong = (d: string) => isZh
+    ? `${d.slice(0, 4)}年${mLong(d.slice(0, 7))}${Number(d.slice(8, 10))}日`
+    : `${Number(d.slice(8, 10))} ${mLong(d.slice(0, 7))} ${Number(d.slice(0, 4)) + (isTh ? 543 : 0)}`;
+  const shortDate = (d: string) => (isZh ? `${mShort(d.slice(0, 7))}${Number(d.slice(8, 10))}日` : `${Number(d.slice(8, 10))} ${mShort(d.slice(0, 7))}`);
+  const money = (n: number) => T.money(fmt(n));
 
   // Thai has no spaces between words; keep each phrase whole and only break at spaces.
   const say = (text: string) => {
@@ -268,10 +320,10 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
     ),
   );
 
-  // ---------- hero: the ask ----------
+  // ---------- hero: what a month costs now ----------
   const partFilter = (label: string): Partial<Filters> | null => {
-    if (/everyday|ประจำวัน/i.test(label)) return { bucket: 'everyday', range: backRange };
-    if (/rent|room|ห้อง/i.test(label)) return { bucket: 'room' };
+    if (/everyday|ประจำวัน|日常/i.test(label)) return { bucket: 'everyday', range: backRange };
+    if (/rent|room|ห้อง|房租/i.test(label)) return { bucket: 'room' };
     return null;
   };
   const partColor = (label: string) => {
@@ -291,7 +343,7 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
         f ? h('span', { class: 'mv-go', 'aria-hidden': 'true' }, '›') : h('span', { class: 'mv-go is-none', 'aria-hidden': 'true' }),
       ];
       if (!f) return h('li', null, h('div', { class: 'mv-part is-static', title: T.estimate }, inner));
-      const b = h('button', { type: 'button', class: 'mv-part', 'aria-pressed': 'false', onclick: () => preset(f, listSec) }, inner);
+      const b = h('button', { type: 'button', class: 'mv-part', 'aria-pressed': 'false', onclick: () => preset(f, jumpTo()) }, inner);
       partBtns.push({ el: b, f });
       return h('li', null, b);
     }));
@@ -310,6 +362,19 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
     ),
   );
 
+  // ---------- per day: plain numbers, no prose ----------
+  if (D.daily) {
+    const dd = D.daily;
+    root.append(h('section', { class: 'mv-daily', 'aria-label': dd.title },
+      h('div', { class: 'mv-daily-head' },
+        h('h2', { class: 'mv-h3' }, dd.title),
+        h('p', { class: 'mv-daily-total mv-num' }, fmt(dd.total), h('span', null, ` ${dd.unit}`))),
+      h('ul', { class: 'mv-daily-list' }, dd.items.map(([label, v, cat]) => h('li', null,
+        h('button', { type: 'button', class: 'mv-daily-item', onclick: () => preset(cat ? { bucket: 'everyday', range: backRange, cat } : { bucket: 'everyday', range: backRange }, jumpTo()) },
+          h('span', { class: 'mv-daily-v mv-num' }, fmt(v)),
+          h('span', { class: 'mv-daily-l' }, label)))))));
+  }
+
   // ---------- key numbers ----------
   type Key = { v: string; money: boolean; l: string; sub: string; f: Partial<Filters>; pressable: boolean };
   const keys: Key[] = [];
@@ -320,9 +385,9 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
   keys.push({ v: fmt(totalSpent), money: true, l: T.kTotal, sub: T.kTotalSub(rangeLabel(fullRange)), f: {}, pressable: false });
   const keyBtns: { el: HTMLElement; f: Partial<Filters> }[] = [];
   root.append(h('ul', { class: 'mv-keys' }, keys.map((k) => {
-    const b = h('button', { type: 'button', class: 'mv-key', 'aria-pressed': 'false', onclick: () => preset(k.f, listSec) },
+    const b = h('button', { type: 'button', class: 'mv-key', 'aria-pressed': 'false', onclick: () => preset(k.f, jumpTo()) },
       h('span', { class: 'mv-key-l' }, k.l),
-      h('span', { class: 'mv-key-v' }, k.money && !isTh ? h('span', { class: 'mv-key-cur' }, '฿') : null, k.v, k.money && isTh ? h('small', null, ' บาท') : null),
+      h('span', { class: 'mv-key-v' }, k.money && T.cur ? h('span', { class: 'mv-key-cur' }, T.cur) : null, k.v, k.money && T.suffix ? h('small', null, T.suffix) : null),
       h('span', { class: 'mv-key-sub' }, k.sub));
     if (k.pressable) keyBtns.push({ el: b, f: k.f });
     return h('li', null, b);
@@ -332,8 +397,20 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
   const fbChips = h('div', { class: 'mv-fb-chips' });
   const fbSum = h('p', { class: 'mv-fb-sum', 'aria-live': 'polite' });
   const fbClear = h('button', { type: 'button', class: 'mv-fb-clear', onclick: () => { searchInput.value = ''; set({ ...blank }); } }, T.clearAll);
-  const fbJump = h('button', { type: 'button', class: 'mv-fb-jump', onclick: () => listSec.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, T.toList, h('span', { 'aria-hidden': 'true' }, ' ↓'));
-  const fb = h('div', { class: 'mv-fb' }, h('div', { class: 'mv-fb-in' }, fbChips, h('div', { class: 'mv-fb-row' }, fbSum, h('div', { class: 'mv-fb-act' }, fbClear, fbJump))));
+  // Where "see the rows" scrolls: the list on full pages, the categories on summary pages.
+  const jumpTo = () => (summary ? catSec : listSec);
+  const fbJump = h('button', { type: 'button', class: 'mv-fb-jump', onclick: () => jumpTo().scrollIntoView({ behavior: 'smooth', block: 'start' }) }, T.toList, h('span', { 'aria-hidden': 'true' }, ' ↓'));
+  // Period switch: the US semester and back-in-Thailand months are different lives; let the reader split them.
+  const periods: [string, Range][] = [[T.pAll, null]];
+  if (usRange) periods.push([T.pUs(rangeLabel(usRange)), usRange]);
+  if (backRange) periods.push([T.pTh(rangeLabel(backRange)), backRange]);
+  const periodBtns = periods.map(([l, rg]) => {
+    const b = h('button', { type: 'button', onclick: () => set({ range: rg }) }, l);
+    listeners.push(() => b.setAttribute('aria-pressed', String(sameRange(S.range, rg))));
+    return b;
+  });
+  const periodSeg = h('div', { class: 'mv-seg mv-period-seg', role: 'group', 'aria-label': T.pAria }, ...periodBtns);
+  const fb = h('div', { class: 'mv-fb' }, h('div', { class: 'mv-fb-in' }, periodSeg, fbChips, h('div', { class: 'mv-fb-row' }, fbSum, h('div', { class: 'mv-fb-act' }, fbClear, fbJump))));
   root.append(fb);
   new ResizeObserver(() => root.style.setProperty('--fb-h', fb.offsetHeight + 'px')).observe(fb);
 
@@ -355,9 +432,9 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
     const rows = filtered();
     const out = -rows.filter((r) => r.a < 0).reduce((a, r) => a + r.a, 0);
     const inn = rows.filter((r) => r.a > 0).reduce((a, r) => a + r.a, 0);
-    const parts: Kid[] = [h('b', null, T.rows(rows.length))];
-    if (out) parts.push(h('span', null, ` · ${T.out} `, h('b', { class: 'mv-num' }, money(out))));
-    if (inn) parts.push(h('span', null, ` · ${T.in} `, h('b', { class: 'mv-num' }, money(inn))));
+    const parts: Kid[] = summary ? [] : [h('b', null, T.rows(rows.length))];
+    if (out) parts.push(h('span', null, `${parts.length ? ' · ' : ''}${T.out} `, h('b', { class: 'mv-num' }, money(out))));
+    if (inn) parts.push(h('span', null, `${parts.length ? ' · ' : ''}${T.in} `, h('b', { class: 'mv-num' }, money(inn))));
     fbSum.replaceChildren(...(parts as Node[]));
     fbClear.hidden = !hasFilters();
     fb.classList.toggle('is-active', hasFilters());
@@ -576,7 +653,7 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
       total += v;
       rows.push(h('div', { class: 'mv-tip-r' + (hoverB === se.key ? ' is-hover' : '') }, h('span', null, sw(se.color), se.label), h('b', null, fmt(v))));
     });
-    if (model.series.length > 1 || !total) rows.push(h('div', { class: 'mv-tip-r is-sum' }, h('span', null, isTh ? 'รวม' : 'Total'), h('b', null, fmt(total))));
+    if (model.series.length > 1 || !total) rows.push(h('div', { class: 'mv-tip-r is-sum' }, h('span', null, T.total), h('b', null, fmt(total))));
     const hv = model.showHome ? homeByMonth.get(m) || 0 : 0;
     if (hv) rows.push(h('div', { class: 'mv-tip-r is-home' + (hoverB === 'home' ? ' is-hover' : '') }, h('span', null, sw(HOME_COLOR), bucketLabel('home')), h('b', null, '+' + fmt(hv))));
     tip.replaceChildren(...(rows as Node[]));
@@ -652,7 +729,7 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
   });
 
   // categories + list side by side on wide screens
-  const grid = h('div', { class: 'mv-ex-grid' });
+  const grid = h('div', { class: summary ? 'mv-ex-grid is-summary' : 'mv-ex-grid' });
   explorer.append(grid);
 
   const catSec = h('div', { class: 'mv-cats-sec' });
@@ -675,10 +752,17 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
     const rows = filtered('cat');
     const by = new Map<string, { v: number; n: number }>();
     let back = 0, backN = 0, backCat = '';
+    const backBy = new Map<string, number>();
+    const outCats = new Set(rows.filter((r) => r.a < 0).map((r) => r.cat));
     rows.forEach((r) => {
-      if (r.a > 0 && spendSet.has(r.b)) { back += r.a; backN++; backCat = r.cat; return; }
+      if (r.a > 0 && spendSet.has(r.b)) {
+        if (outCats.has(r.cat)) { backBy.set(r.cat, (backBy.get(r.cat) || 0) + r.a); return; }
+        back += r.a; backN++; backCat = r.cat; return;
+      }
       const o = by.get(r.cat) || { v: 0, n: 0 }; o.v += Math.abs(r.a); o.n++; by.set(r.cat, o);
     });
+    // Net each category by the paybacks that followed its bills.
+    backBy.forEach((b, c) => { const o = by.get(c); if (o) o.v = Math.max(0, o.v - b); });
     const list = [...by.entries()].sort((a, b) => b[1].v - a[1].v);
     const tot = list.reduce((a, [, o]) => a + o.v, 0) || 1;
     const maxV = list[0]?.[1].v || 1;
@@ -690,16 +774,17 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
     catList.replaceChildren(...shown.map(([c, o]) => h('li', null,
       h('button', { type: 'button', class: 'mv-cat', 'aria-pressed': String(S.cat === c), onclick: () => set({ cat: S.cat === c ? null : c }) },
         h('span', { class: 'mv-cat-top' },
-          h('span', { class: 'mv-cat-name' }, c, h('span', { class: 'mv-cat-n' }, ` ${o.n}`)),
+          h('span', { class: 'mv-cat-name' }, c, summary ? null : h('span', { class: 'mv-cat-n' }, ` ${o.n}`),
+            backBy.get(c) ? h('span', { class: 'mv-cat-back' }, T.paidBack(fmt(o.v + backBy.get(c)!), fmt(backBy.get(c)!))) : null),
           h('span', { class: 'mv-cat-v mv-num' }, fmt(o.v)),
           h('span', { class: 'mv-cat-p mv-num' }, `${Math.round((o.v / tot) * 100)}%`)),
         h('span', { class: 'mv-cat-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${Math.max(0.6, (o.v / maxV) * 100)}%` }))))));
     if (back > 0) catList.append(h('li', null,
       h('button', { type: 'button', class: 'mv-cat is-back', 'aria-pressed': String(S.cat === backCat), onclick: () => set({ cat: S.cat === backCat ? null : backCat }) },
         h('span', { class: 'mv-cat-top' },
-          h('span', { class: 'mv-cat-name' }, backCat, h('span', { class: 'mv-cat-n' }, ` ${backN}`)),
+          h('span', { class: 'mv-cat-name' }, backCat, summary ? null : h('span', { class: 'mv-cat-n' }, ` ${backN}`)),
           h('span', { class: 'mv-cat-v mv-num' }, '−' + fmt(back)),
-          h('span', { class: 'mv-cat-p mv-num' }, isTh ? 'หักออก' : 'net')))));
+          h('span', { class: 'mv-cat-p mv-num' }, T.net)))));
     if (!list.length) catList.append(h('li', { class: 'mv-empty' }, T.noMatch));
     catMore.hidden = list.length <= LIMIT + 1;
     catMore.textContent = S.catsAll ? T.fewerCats : T.allCats(list.length);
@@ -731,7 +816,7 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
     h('div', { class: 'mv-controls' }, searchInput, h('div', { class: 'mv-controls-row' }, kindSeg, acctSeg)),
     listBody, listMore,
   );
-  grid.append(listSec);
+  if (!summary) grid.append(listSec);
 
   let current: Row[] = [];
   const rowEl = (r: Row, withDate: boolean) => {
@@ -791,12 +876,14 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
   const ctxItem = (o: (typeof ctxStats)[number], dir: 'out' | 'in') => {
     const v = dir === 'out' ? o.out : o.inn;
     const other = dir === 'out' ? o.inn : o.out;
-    const el = h('button', { type: 'button', class: 'mv-ctx', 'aria-pressed': 'false', onclick: () => preset({ bucket: o.b }, listSec) },
+    const el = h('button', { type: 'button', class: 'mv-ctx', 'aria-pressed': 'false', onclick: () => preset({ bucket: o.b }, jumpTo()) },
       h('span', { class: 'mv-ctx-l' }, sw(bucketColor(o.b), o.b !== 'home'), h('span', null, bucketLabel(o.b))),
       h('span', { class: 'mv-ctx-v mv-num' }, (dir === 'out' ? MINUS : '+') + fmt(v)),
-      h('span', { class: 'mv-ctx-sub' }, T.count(o.n),
-        other ? ` · ${dir === 'out' ? T.in : T.out} ${fmt(other)}` : '',
-        o.b === 'usd' ? ` · ${T.usdNote}` : ''),
+      h('span', { class: 'mv-ctx-sub' }, [
+        summary ? '' : T.count(o.n),
+        other ? `${dir === 'out' ? T.in : T.out} ${fmt(other)}` : '',
+        o.b === 'usd' ? T.usdNote : '',
+      ].filter(Boolean).join(' · ')),
     );
     ctxBtns.push({ el, b: o.b });
     return h('li', null, el);
@@ -816,7 +903,7 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
     const name = full.split('(')[0].trim();
     const f: Partial<Filters> = { q: name.toLowerCase(), kind: 'all' };
     const cell = (l: string, v: string, n: number) => h('span', { class: 'mv-gf-cell' }, h('span', { class: 'mv-gf-l' }, l, h('span', { class: 'mv-cat-n' }, ` ${n}`)), h('span', { class: 'mv-gf-v mv-num' }, v));
-    const el = h('button', { type: 'button', class: 'mv-gf', 'aria-pressed': 'false', onclick: () => preset(f, listSec) },
+    const el = h('button', { type: 'button', class: 'mv-gf', 'aria-pressed': 'false', onclick: () => preset(f, jumpTo()) },
       h('span', { class: 'mv-gf-h' }, h('span', { class: 'mv-h4' }, full), h('span', { class: 'mv-go', 'aria-hidden': 'true' }, '›')),
       h('span', { class: 'mv-gf-row' },
         cell(T.gfSent, MINUS + fmt(sent), rs.filter((r) => r.a < 0).length),
@@ -845,7 +932,7 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
         h('span', { class: 'mv-inv-k' }, k),
         h('span', { class: 'mv-inv-v mv-num' }, v),
         h('span', { class: 'mv-inv-d' }, d)))),
-      nInv ? h('button', { type: 'button', class: 'mv-textbtn', onclick: () => preset({ bucket: 'invest' }, listSec) }, T.investSee(nInv), ' ›') : null,
+      nInv ? h('button', { type: 'button', class: 'mv-textbtn', onclick: () => preset({ bucket: 'invest' }, jumpTo()) }, T.investSee(nInv), ' ›') : null,
     ));
   }
 
@@ -890,7 +977,7 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
     if (p + d >= S.shown) set({ shown: S.shown + 50 });
     openSheet(n.i);
   }
-  const drill = (p: Partial<Filters>) => { closeSheet(); preset(p, listSec); };
+  const drill = (p: Partial<Filters>) => { closeSheet(); preset(p, jumpTo()); };
 
   function renderSheet() {
     const r = TX[openIdx];
@@ -912,8 +999,12 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
       h('p', { class: 'mv-sheet-date' }, dateLong(r.d), r.t ? ` · ${r.t}` : ''),
       h('p', { class: 'mv-sheet-amt' + (r.a > 0 ? ' is-in' : '') },
         h('span', { class: 'mv-num' }, (r.a < 0 ? MINUS : r.a > 0 ? '+' : '') + fmtExact(r.a)),
-        h('span', { class: 'mv-sheet-unit' }, isTh ? ' บาท' : ' THB')),
+        h('span', { class: 'mv-sheet-unit' }, T.unit)),
       h('h2', { class: 'mv-sheet-who', id: 'mv-sheet-who' }, r.who),
+      // Owner-only: hand the payment time to the "Find Slip" Shortcut, which opens the matching bank slip in Photos.
+      L === 'en' && r.t && /^(KTB|MAKE|TTB)$/.test(r.acct)
+        ? h('a', { class: 'mv-sliplink', href: `shortcuts://run-shortcut?name=${encodeURIComponent('Find Slip')}&input=text&text=${encodeURIComponent(`${r.d} ${r.t}`)}` }, 'Find slip in Photos ›')
+        : null,
       h('dl', { class: 'mv-fields' },
         field(T.fCat, r.cat, () => drill({ cat: r.cat, kind: spend ? 'spend' : 'all' })),
         field(T.fBucket, [sw(bucketColor(r.b), !spend && r.b !== 'home'), bucketLabel(r.b), !spend ? h('span', { class: 'mv-f-note' }, ` · ${T.notSpend}`) : null], () => drill({ bucket: r.b })),

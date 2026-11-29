@@ -9,21 +9,23 @@ export const prerender = true;
 
 export function getStaticPaths() {
   return [
-    { params: { slug: 'dad' }, props: { sealed: dad, lang: 'th' as const } },
+    { params: { slug: 'dad' }, props: { sealed: dad, lang: 'zh' as const } },
     { params: { slug: 'full' }, props: { sealed: full, lang: 'en' as const } },
   ];
 }
 
 const { sealed, lang } = Astro.props;
+const HTML_LANG = { zh: 'zh-Hans', th: 'th', en: 'en' };
+const LOCKED = { zh: '已锁定', th: 'ล็อกไว้', en: 'Locked' };
 ---
 <!doctype html>
-<html lang={lang}>
+<html lang={HTML_LANG[lang]}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow, noarchive" />
     <meta name="referrer" content="no-referrer" />
-    <title>{lang === 'th' ? 'ล็อกไว้' : 'Locked'}</title>
+    <title>{LOCKED[lang]}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@500;600;700&family=Funnel+Sans:wght@400;500;600&family=Bai+Jamjuree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
