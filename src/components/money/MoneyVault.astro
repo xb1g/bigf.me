@@ -4,12 +4,15 @@
 // After unlock, ./dashboard.ts renders the interactive report from the decrypted payload.
 interface Props {
   sealed: { v: number; iter: number; salt: string; iv: string; ct: string };
-  lang: 'th' | 'en';
+  lang: 'th' | 'en' | 'zh';
 }
 const { sealed, lang } = Astro.props;
-const t = lang === 'th'
-  ? { lock: 'หน้านี้ล็อกไว้', hint: 'ใส่รหัสที่บิ๊กส่งให้', open: 'เปิดดู', wrong: 'รหัสไม่ถูก ลองใหม่อีกครั้ง', opening: 'กำลังเปิด…', openingSub: 'กำลังถอดรหัสข้อมูลในเครื่องนี้ ใช้เวลาไม่กี่วินาที' }
-  : { lock: 'This page is locked', hint: 'Enter the password', open: 'Open', wrong: 'Wrong password. Try again.', opening: 'Opening…', openingSub: 'Decrypting on this device. This takes a few seconds.' };
+const STRINGS = {
+  zh: { lock: '此页面已锁定', hint: '请输入 Big 发给你的密码', open: '打开', wrong: '密码不对，请再试一次', opening: '正在打开…', openingSub: '正在这台设备上解密，需要几秒钟' },
+  th: { lock: 'หน้านี้ล็อกไว้', hint: 'ใส่รหัสที่บิ๊กส่งให้', open: 'เปิดดู', wrong: 'รหัสไม่ถูก ลองใหม่อีกครั้ง', opening: 'กำลังเปิด…', openingSub: 'กำลังถอดรหัสข้อมูลในเครื่องนี้ ใช้เวลาไม่กี่วินาที' },
+  en: { lock: 'This page is locked', hint: 'Enter the password', open: 'Open', wrong: 'Wrong password. Try again.', opening: 'Opening…', openingSub: 'Decrypting on this device. This takes a few seconds.' },
+};
+const t = STRINGS[lang];
 ---
 <div class="mv" data-lang={lang}>
   <script type="application/json" id="mv-sealed" set:html={JSON.stringify(sealed)} />
@@ -53,6 +56,10 @@ const t = lang === 'th'
   .mv[data-lang='th'], html[lang='th'] .mv-sheet, html[lang='th'] .mv-tip {
     --body: 'Bai Jamjuree', 'Funnel Sans', system-ui, sans-serif;
     --display: 'Bai Jamjuree', 'Funnel Display', system-ui, sans-serif;
+  }
+  .mv[data-lang='zh'], html[lang='zh-Hans'] .mv-sheet, html[lang='zh-Hans'] .mv-tip {
+    --body: 'Funnel Sans', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
+    --display: 'Funnel Display', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
   }
   .mv {
     min-height: 100vh;
@@ -190,6 +197,7 @@ const t = lang === 'th'
   .mvc-col.is-dim .mvc-seg.is-off { opacity: .1; }
 
   .mv-ex-grid { display: grid; grid-template-columns: minmax(280px, 340px) 1fr; gap: 0 56px; margin-top: 48px; align-items: start; }
+  .mv-ex-grid.is-summary { grid-template-columns: minmax(0, 720px); }
   .mv-cats-sec { position: sticky; top: calc(var(--fb-h) + 20px); padding-top: 4px; }
   .mv-cats { list-style: none; margin: 14px 0 0; padding: 0; }
   .mv-cat { display: block; width: 100%; padding: 9px 0 10px; border-bottom: 1px solid var(--rule); transition: opacity .15s; }
