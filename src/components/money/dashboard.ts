@@ -699,7 +699,7 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
         h('span', { class: 'mv-cat-top' },
           h('span', { class: 'mv-cat-name' }, backCat, h('span', { class: 'mv-cat-n' }, ` ${backN}`)),
           h('span', { class: 'mv-cat-v mv-num' }, '−' + fmt(back)),
-          h('span', { class: 'mv-cat-p mv-num' }, isTh ? 'หักออก' : 'net'))))));
+          h('span', { class: 'mv-cat-p mv-num' }, isTh ? 'หักออก' : 'net')))));
     if (!list.length) catList.append(h('li', { class: 'mv-empty' }, T.noMatch));
     catMore.hidden = list.length <= LIMIT + 1;
     catMore.textContent = S.catsAll ? T.fewerCats : T.allCats(list.length);
