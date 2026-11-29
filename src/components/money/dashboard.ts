@@ -176,7 +176,8 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
     ...t, i, m: t.d.slice(0, 7),
     s: [t.who, t.cat, t.memo || '', bucketLabel(t.b), t.acct, acctLabel(t.acct), String(Math.round(Math.abs(t.a))), fmt(t.a)].join(' ').toLowerCase(),
   }));
-  const isSpend = (r: Tx) => r.a < 0 && spendSet.has(r.b);
+  // Spending is net: friend paybacks and refunds sit in spend buckets as positive rows.
+  const isSpend = (r: Tx) => spendSet.has(r.b);
 
   const allMonths = (() => {
     const ms = TX.map((r) => r.m).sort();
@@ -673,7 +674,11 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
   listeners.push(() => {
     const rows = filtered('cat');
     const by = new Map<string, { v: number; n: number }>();
-    rows.forEach((r) => { const o = by.get(r.cat) || { v: 0, n: 0 }; o.v += Math.abs(r.a); o.n++; by.set(r.cat, o); });
+    let back = 0, backN = 0, backCat = '';
+    rows.forEach((r) => {
+      if (r.a > 0 && spendSet.has(r.b)) { back += r.a; backN++; backCat = r.cat; return; }
+      const o = by.get(r.cat) || { v: 0, n: 0 }; o.v += Math.abs(r.a); o.n++; by.set(r.cat, o);
+    });
     const list = [...by.entries()].sort((a, b) => b[1].v - a[1].v);
     const tot = list.reduce((a, [, o]) => a + o.v, 0) || 1;
     const maxV = list[0]?.[1].v || 1;
@@ -689,6 +694,12 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
           h('span', { class: 'mv-cat-v mv-num' }, fmt(o.v)),
           h('span', { class: 'mv-cat-p mv-num' }, `${Math.round((o.v / tot) * 100)}%`)),
         h('span', { class: 'mv-cat-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${Math.max(0.6, (o.v / maxV) * 100)}%` }))))));
+    if (back > 0) catList.append(h('li', null,
+      h('button', { type: 'button', class: 'mv-cat is-back', 'aria-pressed': String(S.cat === backCat), onclick: () => set({ cat: S.cat === backCat ? null : backCat }) },
+        h('span', { class: 'mv-cat-top' },
+          h('span', { class: 'mv-cat-name' }, backCat, h('span', { class: 'mv-cat-n' }, ` ${backN}`)),
+          h('span', { class: 'mv-cat-v mv-num' }, '−' + fmt(back)),
+          h('span', { class: 'mv-cat-p mv-num' }, isTh ? 'หักออก' : 'net'))))));
     if (!list.length) catList.append(h('li', { class: 'mv-empty' }, T.noMatch));
     catMore.hidden = list.length <= LIMIT + 1;
     catMore.textContent = S.catsAll ? T.fewerCats : T.allCats(list.length);
