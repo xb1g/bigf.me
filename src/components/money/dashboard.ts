@@ -932,6 +932,10 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
         h('span', { class: 'mv-num' }, (r.a < 0 ? MINUS : r.a > 0 ? '+' : '') + fmtExact(r.a)),
         h('span', { class: 'mv-sheet-unit' }, isTh ? ' บาท' : ' THB')),
       h('h2', { class: 'mv-sheet-who', id: 'mv-sheet-who' }, r.who),
+      // Owner-only: hand the payment time to the "Find Slip" Shortcut, which opens the matching bank slip in Photos.
+      !isTh && r.t && /^(KTB|MAKE|TTB)$/.test(r.acct)
+        ? h('a', { class: 'mv-sliplink', href: `shortcuts://run-shortcut?name=${encodeURIComponent('Find Slip')}&input=text&text=${encodeURIComponent(`${r.d} ${r.t}`)}` }, 'Find slip in Photos ›')
+        : null,
       h('dl', { class: 'mv-fields' },
         field(T.fCat, r.cat, () => drill({ cat: r.cat, kind: spend ? 'spend' : 'all' })),
         field(T.fBucket, [sw(bucketColor(r.b), !spend && r.b !== 'home'), bucketLabel(r.b), !spend ? h('span', { class: 'mv-f-note' }, ` · ${T.notSpend}`) : null], () => drill({ bucket: r.b })),
