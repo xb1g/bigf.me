@@ -333,7 +333,17 @@ export function mount(root: HTMLElement, tip: HTMLElement, D: Data) {
   const fbSum = h('p', { class: 'mv-fb-sum', 'aria-live': 'polite' });
   const fbClear = h('button', { type: 'button', class: 'mv-fb-clear', onclick: () => { searchInput.value = ''; set({ ...blank }); } }, T.clearAll);
   const fbJump = h('button', { type: 'button', class: 'mv-fb-jump', onclick: () => listSec.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, T.toList, h('span', { 'aria-hidden': 'true' }, ' ↓'));
-  const fb = h('div', { class: 'mv-fb' }, h('div', { class: 'mv-fb-in' }, fbChips, h('div', { class: 'mv-fb-row' }, fbSum, h('div', { class: 'mv-fb-act' }, fbClear, fbJump))));
+  // Period switch: the US semester and back-in-Thailand months are different lives; let the reader split them.
+  const periods: [string, Range][] = [[isTh ? 'ทั้งหมด' : 'All', null]];
+  if (usRange) periods.push([isTh ? `อเมริกา ${rangeLabel(usRange)}` : `US semester ${rangeLabel(usRange)}`, usRange]);
+  if (backRange) periods.push([isTh ? `ไทย ${rangeLabel(backRange)}` : `Thailand ${rangeLabel(backRange)}`, backRange]);
+  const periodBtns = periods.map(([l, rg]) => {
+    const b = h('button', { type: 'button', onclick: () => set({ range: rg }) }, l);
+    listeners.push(() => b.setAttribute('aria-pressed', String(sameRange(S.range, rg))));
+    return b;
+  });
+  const periodSeg = h('div', { class: 'mv-seg mv-period-seg', role: 'group', 'aria-label': isTh ? 'ช่วงเวลา' : 'Period' }, ...periodBtns);
+  const fb = h('div', { class: 'mv-fb' }, h('div', { class: 'mv-fb-in' }, periodSeg, fbChips, h('div', { class: 'mv-fb-row' }, fbSum, h('div', { class: 'mv-fb-act' }, fbClear, fbJump))));
   root.append(fb);
   new ResizeObserver(() => root.style.setProperty('--fb-h', fb.offsetHeight + 'px')).observe(fb);
 
