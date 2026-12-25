@@ -62,7 +62,8 @@ button:disabled{opacity:.6;cursor:wait}
       const all = JSON.parse(await new Response(new Blob([zipped]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
       const image = URL.createObjectURL(new Blob([await open(key, plan)], { type: 'image/jpeg' }));
       save(b64.to(raw));
-      window.BID = { state: all[lang].state, pool: all.pool, progress: all.progress, plan: image };
+      const page = async (id) => URL.createObjectURL(new Blob([await open(key, await bytes(`pages/${id}.bin`))], { type: 'image/webp' }));
+      window.BID = { state: all[lang].state, pool: all.pool, progress: all.progress, plan: image, page };
       document.open(); document.write(all[lang].html); document.close();
     } catch (e) {
       save(null);

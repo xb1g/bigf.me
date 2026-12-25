@@ -2,7 +2,7 @@
 // Usage: BID_PASS='...' node scripts/bid-seal.mjs <web dir> <progress.json> <out dir>
 // Everything readable (page text, prices, site plan) goes into the sealed files; the lock page
 // in <out dir>/index.html decrypts them in the browser (PBKDF2-SHA256 + AES-256-GCM).
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { webcrypto as crypto } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 
@@ -30,6 +30,7 @@ function snapshot(html, stateFile, updated) {
   swap(`await (await fetch('${stateFile}?v='+p.v)).json()`, 'window.BID.state');
   swap("fetch('pool.json').then(r=>r.json())", 'Promise.resolve(window.BID.pool)');
   swap("load('plan.jpg')", 'load(window.BID.plan)');
+  swap("async id=>'pages/'+id+'.webp'", 'window.BID.page');
   swap('tick(); setInterval(tick,3000);', 'tick();');
   html = html.replace(/\$\('live'\)\.lastElementChild\.textContent='[^']*'\+new Date\(\)\.toLocaleTimeString\('[^']*'\);/, () => `$('live').lastElementChild.textContent=${JSON.stringify(updated)};`);
   if (!html.includes(updated)) throw new Error('Could not set the updated time');
@@ -60,4 +61,14 @@ async function seal(name, bytes) {
 }
 writeFileSync(saltFile, JSON.stringify({ iter: ITER, salt: salt.toString('base64') }) + '\n');
 await seal('data.bin', gzipSync(Buffer.from(JSON.stringify(data)), { level: 9 }));
-if (process.env.BID_PLAN !== '0') await seal('plan.bin', readFileSync(`${web}/plan.jpg`));
+// Images rarely change. Sealing them again would add megabytes to git, so only new ones are written (BID_IMAGES=1 redoes all).
+const redo = process.env.BID_IMAGES === '1';
+if (redo || !existsSync(`${out}/plan.bin`)) await seal('plan.bin', readFileSync(`${web}/plan.jpg`));
+mkdirSync(`${out}/pages`, { recursive: true });
+const pages = new Set(readdirSync(`${web}/pages`).map((file) => file.replace('.webp', '')));
+for (const page of pages) {
+  if (redo || !existsSync(`${out}/pages/${page}.bin`)) await seal(`pages/${page}.bin`, readFileSync(`${web}/pages/${page}.webp`));
+}
+for (const file of readdirSync(`${out}/pages`)) {
+  if (!pages.has(file.replace('.bin', ''))) rmSync(`${out}/pages/${file}`);
+}
