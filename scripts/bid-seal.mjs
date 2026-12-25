@@ -50,9 +50,22 @@ const data = {
 
 const ITER = 600_000;
 const saltFile = `${out}/salt.json`;
-const salt = existsSync(saltFile) ? Buffer.from(JSON.parse(readFileSync(saltFile, 'utf8')).salt, 'base64') : Buffer.from(crypto.getRandomValues(new Uint8Array(16)));
 const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
-const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: ITER, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+const derive = (salt) => crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: ITER, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+const opens = async (key, file) => {
+  const sealed = readFileSync(file);
+  return crypto.subtle.decrypt({ name: 'AES-GCM', iv: sealed.subarray(0, 12) }, key, sealed.subarray(12)).then(() => true, () => false);
+};
+
+// A new password must not leave any file readable with the old one: start again with a new salt and seal everything.
+let salt = existsSync(saltFile) ? Buffer.from(JSON.parse(readFileSync(saltFile, 'utf8')).salt, 'base64') : null;
+let key = salt && (await derive(salt));
+const samePassword = key && existsSync(`${out}/data.bin`) && (await opens(key, `${out}/data.bin`));
+if (!samePassword) {
+  salt = Buffer.from(crypto.getRandomValues(new Uint8Array(16)));
+  key = await derive(salt);
+  console.log('New password: sealing every file again. Old versions stay in git history.');
+}
 async function seal(name, bytes) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes));
@@ -62,7 +75,7 @@ async function seal(name, bytes) {
 writeFileSync(saltFile, JSON.stringify({ iter: ITER, salt: salt.toString('base64') }) + '\n');
 await seal('data.bin', gzipSync(Buffer.from(JSON.stringify(data)), { level: 9 }));
 // Images rarely change. Sealing them again would add megabytes to git, so only new ones are written (BID_IMAGES=1 redoes all).
-const redo = process.env.BID_IMAGES === '1';
+const redo = !samePassword || process.env.BID_IMAGES === '1';
 if (redo || !existsSync(`${out}/plan.bin`)) await seal('plan.bin', readFileSync(`${web}/plan.jpg`));
 mkdirSync(`${out}/pages`, { recursive: true });
 const pages = new Set(readdirSync(`${web}/pages`).map((file) => file.replace('.webp', '')));
