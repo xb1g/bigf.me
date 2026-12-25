@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>待确认事项</title>
+<style>body{margin:0;padding:22vh 24px;font:18px/1.6 "PingFang SC","Noto Sans SC","Thonburi",system-ui,sans-serif;color:#17212b;text-align:center}</style>
+</head>
+<body>
+<p id="msg">正在打开</p>
+<script>
+// The page is encrypted. The key is the part of the link after "#", which browsers never send to the server.
+(async () => {
+  const BAD_LINK = '链接不完整，请使用完整链接打开 / ลิงก์ไม่ครบ ขอลิงก์ใหม่';
+  const say = (text) => { document.getElementById('msg').textContent = text; };
+  const link = location.hash.slice(1);
+  if (!link) return say(BAD_LINK);
+  try {
+    const response = await fetch('/bid/questions/data.bin', { cache: 'no-cache' });
+    if (!response.ok) throw new TypeError('data');
+    const sealed = new Uint8Array(await response.arrayBuffer());
+    const raw = Uint8Array.from(atob(link.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    const zipped = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: sealed.subarray(0, 12) }, key, sealed.subarray(12));
+    const html = await new Response(new Blob([zipped]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    document.open(); document.write(html); document.close();
+  } catch (error) {
+    say(error instanceof TypeError ? '加载失败，请检查网络后重试' : BAD_LINK);
+  }
+})();
+</script>
+</body>
+</html>
