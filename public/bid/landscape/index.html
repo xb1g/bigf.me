@@ -63,7 +63,20 @@ button:disabled{opacity:.6;cursor:wait}
       const image = URL.createObjectURL(new Blob([await open(key, plan)], { type: 'image/jpeg' }));
       save(b64.to(raw));
       const page = async (id) => URL.createObjectURL(new Blob([await open(key, await bytes(`pages/${id}.bin`))], { type: 'image/webp' }));
-      window.BID = { state: all[lang].state, pool: all.pool, progress: all.progress, plan: image, page };
+      // Downloads are stored as sealed 8 MB pieces, so a big file never has to be held in memory twice.
+      const file = async (f, onPart) => {
+        const parts = [];
+        for (let n = 0; n < f.parts; n++) {
+          const r = await fetch(`/api/bid/${f.id}/${n}`);
+          if (!r.ok) throw new TypeError(f.name);
+          const sealed = new Uint8Array(await r.arrayBuffer());
+          const additionalData = new TextEncoder().encode(`${f.id}/${n}/${f.parts}`);
+          parts.push(new Blob([await crypto.subtle.decrypt({ name: 'AES-GCM', iv: sealed.subarray(0, 12), additionalData }, key, sealed.subarray(12))]));
+          onPart((n + 1) / f.parts);
+        }
+        return URL.createObjectURL(new Blob(parts, { type: f.type }));
+      };
+      window.BID = { state: all[lang].state, pool: all.pool, progress: all.progress, plan: image, page, files: all.files, file };
       document.open(); document.write(all[lang].html); document.close();
     } catch (e) {
       save(null);
