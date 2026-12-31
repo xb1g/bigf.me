@@ -230,6 +230,7 @@ export class Scene {
     const mid = box.getCenter(new THREE.Vector3()), size = Math.max(14, box.getSize(new THREE.Vector3()).length()) * (portrait ? 1.75 : 0.95), oa = 2.35 + v.look;
     const o = smooth(clamp(v.over)), tp = smooth(clamp(v.top));
     eye.lerp(new THREE.Vector3(mid.x + Math.cos(oa) * size * 0.8, 10 + size * 0.52, mid.z + Math.sin(oa) * size * 0.8), o);
+    eye.y += Math.sin(Math.PI * o) * 7; // fly over the ridge, not through it
     aim.lerp(new THREE.Vector3(mid.x, portrait ? 6.5 : 7.5, mid.z), o);
     // standing at the end of the trail, looking at the sun
     const sa = THREE.MathUtils.degToRad(v.az - 90) + v.look, pitch = -0.12 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
@@ -250,11 +251,11 @@ export class Scene {
     (this.scene.fog as THREE.FogExp2).density = mix(mix(0.011, 0.02, clamp((v.alt + 10) / 6)), 0.0075, clamp((v.alt - 3) / 22));
     this.sun.position.copy(P).addScaledVector(new THREE.Vector3(dir.x, Math.max(0.09, dir.y), dir.z), 50);
     this.sun.target.position.copy(P);
-    this.sun.color.set(v.alt < 8 ? '#ffb070' : '#fff1dc');
-    this.sun.intensity = mix(0, 2.6, clamp((v.alt + 2) / 10));
+    this.sun.color.set('#ffa860').lerp(new THREE.Color('#fff1dc'), clamp((v.alt - 5) / 25));
+    this.sun.intensity = mix(0, 3.6, clamp((v.alt + 2) / 9));
     this.sky.color.copy(sky[4]).lerp(new THREE.Color('#9fb4d6'), 0.45);
     this.sky.groundColor.copy(sky[6]);
-    this.sky.intensity = mix(0.55, 1.9, day);
+    this.sky.intensity = mix(0.55, 1.45, day);
     this.contour.value = mix(0.55, 0.1, day) * (1 - tp);
     this.moon.position.set(P.x - 14, P.y + 26, P.z + 34);
     this.moon.target.position.copy(P);
