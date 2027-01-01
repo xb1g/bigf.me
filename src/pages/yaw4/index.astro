@@ -1,0 +1,139 @@
+---
+import { Image } from 'astro:assets';
+import Layout from '../../layouts/Layout.astro';
+import sunrise from '../../assets/yaw4/sunrise.jpg';
+import moon from '../../assets/yaw4/moon.jpg';
+import ridges from '../../assets/yaw4/ridges.jpg';
+import haze from '../../assets/yaw4/haze.jpg';
+
+export const prerender = true;
+
+// s: metres from the park office. min: planned time in minutes after midnight.
+const stops = [
+  { s: 1265, min: 210, title: 'Checkpoint', text: 'Sign the logbook. The trail starts with about 200 m of wooden stairs.' },
+  { s: 1500, min: 222, title: 'Yaw 1', text: 'The first hard climb. It is short, and it eases off soon after.' },
+  { s: 2577, min: 270, title: 'Yaw 2', text: 'The last toilet. Rest here, because the next good stop is 2.6 km away.' },
+  { s: 3027, min: 288, title: 'Waterfall turn', text: 'The left path drops down to the waterfall. Keep right.' },
+  { s: 4150, min: 325, title: 'The narrow part', text: 'About 2 km of narrow path with a drop on your left. Walk in single file and stay right.' },
+  { s: 5185, min: 345, title: 'Yaw 3', text: 'Rest again. From here it gets steep.' },
+  { s: 5960, min: 376, title: 'The last climb', text: 'The hardest 460 m of the whole trail.' },
+];
+const labels = [[1488, 'Yaw 1'], [2577, 'Yaw 2'], [5185, 'Yaw 3'], [6233, 'Yaw 4']] as const;
+---
+
+<Layout title="Yaw 4 before sunrise" description="Climb the highest point of Doi Khun Tan in 3D, from the dark to the sunrise.">
+  <Fragment slot="head">
+    <meta property="og:title" content="Yaw 4 before sunrise" />
+    <meta property="og:description" content="Climb the highest point of Doi Khun Tan in 3D, from the dark to the sunrise." />
+    <meta property="og:image" content="https://bigf.me/yaw4/og.jpg" />
+    <meta property="og:url" content="https://bigf.me/yaw4" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </Fragment>
+  <div id="yaw4">
+    <div id="stage" aria-hidden="true">
+      <canvas id="sky"></canvas>
+      {labels.map(([s, name]) => <span class="label" data-label={s}>{name}</span>)}
+    </div>
+    <header><a href="/">bigf.me</a><p id="hud"><b id="alt">870 m</b><span id="clock">03:30</span></p></header>
+
+    <main>
+      <section class="stop first" data-s="1265" data-min="205" data-over="1">
+        <div class="title">
+          <h1>Yaw 4 before sunrise</h1>
+          <p>The highest point of Doi Khun Tan in northern Thailand. Leave at 03:30, climb 500 m in the dark, and be there when the sun comes up.</p>
+          <p class="hint">Scroll to climb. Drag sideways to look around.</p>
+        </div>
+      </section>
+      {stops.map((p) => (
+        <section class="stop" data-s={p.s} data-min={p.min}><div class="card"><h2>{p.title}</h2><p>{p.text}</p></div></section>
+      ))}
+      <section class="stop" data-s="6233" data-min="393" data-top="1"><div class="card"><h2>Yaw 4, 1,373 m</h2><p>Look east-southeast and wait.</p></div></section>
+      <section class="stop dawn" data-s="6233" data-min="421" data-top="1"></section>
+
+      <section id="real">
+        <Image src={sunrise} alt="The sun as a thin red slice in the haze, beside the wooden Yaw 4 sign" widths={[600, 900, 1500]} sizes="100vw" loading="eager" />
+        <p>This is the real one. 31 December 2026.</p>
+      </section>
+      <section class="photos">
+        <Image src={moon} alt="Half moon above an orange horizon, seen from the railing at Yaw 4" widths={[500, 900, 1500]} sizes="(max-width: 700px) 100vw, 33vw" />
+        <Image src={haze} alt="Orange cloud streaks above layers of blue hills and a lake" widths={[500, 900, 1500]} sizes="(max-width: 700px) 100vw, 33vw" />
+        <Image src={ridges} alt="Forested ridges in soft morning light" widths={[500, 900, 1500]} sizes="(max-width: 700px) 100vw, 33vw" />
+      </section>
+
+      <section class="plain">
+        <h2>Play your own walk</h2>
+        <p>Walked this trail? Add the GPX file from Strava, Garmin or the trail map below. Your walk plays back on the mountain, with the sun where it was at the time.</p>
+        <div class="buttons"><button id="pick" class="main">Choose a GPX file</button><button id="mine" hidden>Play the walk on this phone</button></div>
+        <input id="gpx" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden />
+        <p id="err" role="alert"></p>
+        <p class="small">The file stays in your browser. Nothing is uploaded.</p>
+      </section>
+
+      <section class="plain">
+        <h2>Take the trail map with you</h2>
+        <p>It shows where you are, the next turn, hard climbs and rest spots, and when you will arrive at your own pace. It opens without signal, and it records the walk down.</p>
+        <div class="buttons"><a class="main" href="/yaw4/map/">Open the trail map</a></div>
+        <p class="small">Open it once while you still have signal. This is not an official park map. Trails change, so follow the signs and ask the park before you walk in the dark: <a href="tel:0810326341">081-032-6341</a>.</p>
+      </section>
+
+      <section class="plain">
+        <h2>A plan for the sunrise</h2>
+        <table><tbody>
+          <tr><th>03:30</th><td>Checkpoint</td></tr><tr><th>04:30</th><td>Yaw 2, last toilet</td></tr><tr><th>05:45</th><td>Yaw 3</td></tr><tr><th>06:30</th><td>Yaw 4</td></tr><tr><th>06:54</th><td>Sunrise on 31 December. It changes through the year.</td></tr>
+        </tbody></table>
+        <p class="small">Trail: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Heights: <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a> on AWS (SRTM and others). The dawn colours in the 3D sky are taken from the photos.</p>
+      </section>
+    </main>
+
+    <div id="player" role="region" aria-label="Walk replay" hidden>
+      <p><b id="rk">0.00 km</b><span id="rs"></span></p>
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in the walk" />
+      <div class="buttons"><button id="play" class="main">Play</button><button id="close">Close</button></div>
+    </div>
+  </div>
+</Layout>
+
+<script>import '../../yaw4/page.ts';</script>
+
+<style is:global>
+  #yaw4 { background: #0a0a0f; color: #e2e8f0; font: 400 1.0625rem/1.55 'Funnel Sans', system-ui, sans-serif; touch-action: pan-y; }
+  #yaw4 #stage { position: fixed; inset: 0; height: 100lvh; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  #yaw4 #sky { width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .8s; }
+  .ready #yaw4 #sky { opacity: 1; }
+  .flat #yaw4 #stage { background: #0a0a0f; }
+  .flat #yaw4 #sky, .flat #yaw4 .label, .flat #yaw4 .hint { display: none; }
+  #yaw4 .label { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .25s; font-weight: 600; font-size: 1rem; color: #fff; text-shadow: 0 0 3px #0a0a0f, 0 0 3px #0a0a0f, 0 1px 4px #0a0a0f; white-space: nowrap; padding-bottom: 8px; }
+  #yaw4 header { position: fixed; z-index: 3; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; pointer-events: none; }
+  #yaw4 header a, #yaw4 #hud { pointer-events: auto; margin: 0; background: #0a0a0f; border-radius: 9999px; padding: 9px 16px; font-weight: 600; color: #e2e8f0; }
+  #yaw4 #hud { display: flex; gap: 12px; font-variant-numeric: tabular-nums; }
+  #yaw4 #hud span { color: #ffd700; }
+  .past #yaw4 #hud, .flat #yaw4 #hud { visibility: hidden; }
+  #yaw4 main { position: relative; z-index: 1; }
+  #yaw4 .stop { height: 135vh; display: flex; align-items: center; padding: 0 16px; pointer-events: none; }
+  #yaw4 .stop.first { height: 110vh; align-items: flex-end; padding-bottom: 14vh; }
+  #yaw4 .stop.dawn { height: 170vh; }
+  .flat #yaw4 .stop { height: auto; padding: 24px 16px; } .flat #yaw4 .dawn { display: none; } .flat #yaw4 .first { padding-top: 110px; }
+  #yaw4 .title { max-width: 34rem; } #yaw4 .title, #yaw4 .card { background: #0a0a0f; border-radius: 1rem; padding: 18px 20px; }
+  #yaw4 .card { width: min(21rem, 100%); margin-top: 52vh; }
+  .flat #yaw4 .card { margin: 0; }
+  #yaw4 h1 { font: 700 clamp(2.1rem, 8vw, 3.6rem)/1.02 'Funnel Display', sans-serif; margin: 0 0 12px; text-wrap: balance; }
+  #yaw4 h2 { font: 600 1.5rem/1.15 'Funnel Display', sans-serif; margin: 0 0 6px; }
+  #yaw4 p { margin: 0; text-wrap: pretty; } #yaw4 .hint { margin-top: 12px; color: #ff6b9d; font-weight: 600; }
+  #yaw4 #real { position: relative; height: 100vh; height: 100svh; overflow: hidden; background: #0a0a0f; }
+  #yaw4 #real img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; display: block; }
+  #yaw4 #real p { position: absolute; left: 16px; bottom: 24px; background: #0a0a0f; border-radius: 9999px; padding: 9px 16px; font-weight: 600; }
+  #yaw4 .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: #0a0a0f; padding-top: 4px; } #yaw4 .photos img { width: 100%; height: 100%; max-height: 80vh; object-fit: cover; display: block; }
+  #yaw4 .plain { background: #0a0a0f; padding: 64px 16px 0; } #yaw4 .plain:last-child { padding-bottom: 96px; } #yaw4 .plain > * { max-width: 36rem; margin-inline: auto; }
+  #yaw4 .plain h2 { font-size: clamp(1.7rem, 5vw, 2.2rem); margin-bottom: 10px; }
+  #yaw4 .small { font-size: 1rem; color: #a3adbd; margin-top: 14px; } #yaw4 .small a { color: #00d4ff; text-decoration: underline; }
+  #yaw4 #err { color: #ff8fb3; font-weight: 600; } #yaw4 #err:not(:empty) { margin-top: 12px; }
+  #yaw4 .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  #yaw4 .buttons > * { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; padding: 0 22px; border-radius: 9999px; border: 1px solid #55556f; background: #15151f; color: #e2e8f0; font: 600 1.0625rem 'Funnel Sans', sans-serif; text-decoration: none; }
+  #yaw4 .buttons > [hidden] { display: none; } #yaw4 .buttons > .main { background: #ff6b9d; border-color: #ff6b9d; color: #0a0a0f; }
+  #yaw4 :focus-visible { outline: 3px solid #00d4ff; outline-offset: 3px; }
+  #yaw4 table { width: 100%; border-collapse: collapse; } #yaw4 th, #yaw4 td { text-align: left; vertical-align: top; padding: 10px 0; border-bottom: 1px solid #2a2a3f; } #yaw4 th { width: 5rem; font-variant-numeric: tabular-nums; }
+  #yaw4 #player { position: fixed; z-index: 4; left: 50%; translate: -50% 0; bottom: calc(16px + env(safe-area-inset-bottom)); width: min(30rem, calc(100% - 32px)); background: #0a0a0f; border-radius: 1rem; padding: 16px 20px; } #yaw4 #player[hidden] { display: none; }
+  #yaw4 #player p { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; } #yaw4 #seek { width: 100%; height: 32px; accent-color: #ff6b9d; margin-top: 6px; } #yaw4 #player .buttons { margin-top: 6px; } #yaw4 #player .buttons > * { flex: 1; }
+  .replaying { overflow: hidden; } .replaying #yaw4 main { visibility: hidden; } .replaying #yaw4 .label { display: none; }
+  @media (max-width: 700px) { #yaw4 .photos { grid-template-columns: 1fr; } }
+</style>
