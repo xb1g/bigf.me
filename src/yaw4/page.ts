@@ -1,5 +1,5 @@
 import { buildPath, clamp, GpxError, mix, parseGpx, sun, timeAt, toXZ, type Path } from './path.ts';
-import type { Scene, Terrain, View, Zone } from './scene.ts';
+import { Scene, type Terrain, type View, type Zone } from './scene.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const CHECKPOINT = 1265; // metres from the park office to the trail checkpoint
@@ -140,15 +140,15 @@ async function start() {
 
   try {
     const get = async (u: string) => { const r = await fetch(u); if (!r.ok) throw new Error(u); return r; };
-    const [meta, near, far, mod] = await Promise.all([
-      get('/yaw4/trail.json').then((r) => r.json()), get('/yaw4/near.bin').then((r) => r.arrayBuffer()), get('/yaw4/far.bin').then((r) => r.arrayBuffer()), import('./scene.ts'),
+    const [meta, near, far] = await Promise.all([
+      get('/yaw4/trail.json').then((r) => r.json()), get('/yaw4/near.bin').then((r) => r.arrayBuffer()), get('/yaw4/far.bin').then((r) => r.arrayBuffer()),
     ]);
     const terrain: Terrain = { near: meta.near, far: meta.far, nearH: new Uint16Array(near), farH: new Uint16Array(far) };
     const all = buildPath(meta.trail.map((p: number[]) => toXZ(p[0], p[1])));
     const from = all.cum.findIndex((c) => c >= CHECKPOINT);
     climb = buildPath(all.pts.slice(from));
     zones = meta.zones.map(([a, b, c]: Zone) => [(a * all.length - CHECKPOINT) / climb.length, (b * all.length - CHECKPOINT) / climb.length, c]);
-    scene = new mod.Scene($<HTMLCanvasElement>('sky'), terrain);
+    scene = new Scene($<HTMLCanvasElement>('sky'), terrain);
     scene.setPath(climb, zones);
     for (const el of document.querySelectorAll<HTMLElement>('[data-label]')) scene.addLabel(el, Number(el.dataset.label) - CHECKPOINT);
     document.body.classList.add('ready');
